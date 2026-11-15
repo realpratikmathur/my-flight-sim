@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>my-flight-sim Data Links</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a wiring schematic (ground | radio | vehicle, world below) beside a narrator panel; summary table underneath. */
+:root {
+  --bg: #eef2f5;
+  --panel: #ffffff;
+  --ink: #15202b;
+  --muted: #5a6876;
+  --rule: #c7d0d9;
+  --radio: #c2410c;
+  --ground: #1d64b0;
+  --wire: #2b7a3b;
+  --inproc: #7b8794;
+  --shark: #0a7488;
+  --zone-ground: #e3ecf6;
+  --zone-vehicle: #e9edf1;
+  --zone-world: #e5f0e6;
+  --zone-radio: #fbe6d9;
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e141b; --panel: #151e28; --ink: #e2e8ee; --muted: #93a1af; --rule: #2a3745;
+    --radio: #ff8a4c; --ground: #5fa8f0; --wire: #5ccf72; --inproc: #8a96a3; --shark: #38c6dc;
+    --zone-ground: #13202f; --zone-vehicle: #161d26; --zone-world: #142219; --zone-radio: #2a1a12;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e141b; --panel: #151e28; --ink: #e2e8ee; --muted: #93a1af; --rule: #2a3745;
+  --radio: #ff8a4c; --ground: #5fa8f0; --wire: #5ccf72; --inproc: #8a96a3; --shark: #38c6dc;
+  --zone-ground: #13202f; --zone-vehicle: #161d26; --zone-world: #142219; --zone-radio: #2a1a12;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font-body); padding: 20px clamp(16px, 3vw, 36px) 48px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; text-wrap: balance; margin: 0; letter-spacing: 0.01em; }
+h1 { font-size: 30px; line-height: 1.15; }
+h2 { font-size: 21px; margin-bottom: 10px; }
+h3 { font-size: 17px; }
+p { margin: 0; }
+code, .mono { font-family: var(--font-mono); font-size: 0.88em; }
+code { background: color-mix(in srgb, var(--rule) 45%, transparent); padding: 1px 5px; border-radius: 4px; }
+
+header { display: grid; gap: 6px; max-width: 980px; margin-bottom: 16px; }
+header p { color: var(--muted); max-width: 72ch; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 0 0 14px; }
+.group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.group-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-right: 2px; }
+button {
+  font: 500 14px var(--font-body); color: var(--ink); background: var(--panel);
+  border: 1px solid var(--rule); border-radius: 8px; padding: 7px 12px; cursor: pointer;
+}
+button:hover { border-color: var(--muted); }
+button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--shark); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+button.primary { background: var(--radio); border-color: var(--radio); color: #fff; }
+button.primary:hover { filter: brightness(1.08); }
+button:disabled { opacity: 0.45; cursor: default; }
+
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
+@media (max-width: 1100px) { .stage { grid-template-columns: 1fr; } }
+
+figure { margin: 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 10px; }
+.svg-wrap { overflow-x: auto; }
+svg.diagram { display: block; width: 100%; min-width: 760px; height: auto; color: var(--ink); }
+figcaption { color: var(--muted); font-size: 13px; padding: 8px 6px 2px; }
+
+/* SVG styling */
+.zone rect { stroke: var(--rule); stroke-width: 1; }
+.zone.ground rect { fill: var(--zone-ground); }
+.zone.vehicle rect { fill: var(--zone-vehicle); }
+.zone.world rect { fill: var(--zone-world); }
+.zone.radio rect.band { fill: url(#hatch); stroke: none; }
+.zone-title { font: 600 14px var(--font-display); letter-spacing: 0.08em; fill: currentColor; }
+.zone-sub { font: 400 12px var(--font-body); fill: var(--muted); }
+.radio-title { font: 600 14px var(--font-display); letter-spacing: 0.08em; fill: var(--radio); }
+.radio-sub { font: 500 12px var(--font-mono); fill: var(--radio); }
+
+.node rect { fill: var(--panel); stroke: currentColor; stroke-width: 1.3; rx: 8; }
+.node .n-title { font: 600 13.5px var(--font-body); fill: currentColor; }
+.node .n-sub { font: 400 11px var(--font-mono); fill: var(--muted); }
+.node { cursor: pointer; }
+.node:hover rect { stroke-width: 2.2; }
+.node.hl rect { stroke: var(--shark); stroke-width: 3; }
+.node.sel rect { stroke: var(--shark); stroke-width: 2.4; stroke-dasharray: 5 3; }
+
+.link path.wire { fill: none; stroke-width: 3.5; stroke-linecap: round; }
+.link path.hit { fill: none; stroke: transparent; stroke-width: 18; cursor: pointer; pointer-events: stroke; }
+.link.radio path.wire { stroke: var(--radio); stroke-width: 5; stroke-dasharray: 10 6; }
+.link.ground path.wire { stroke: var(--ground); }
+.link.wired path.wire { stroke: var(--wire); stroke-width: 4.5; }
+.link.inproc path.wire { stroke: var(--inproc); stroke-width: 2; stroke-dasharray: 3 4; }
+.link:hover path.wire, .link.hl path.wire, .link.sel path.wire { stroke-width: 7; }
+.link.inproc:hover path.wire, .link.inproc.hl path.wire, .link.inproc.sel path.wire { stroke-width: 3.5; }
+.link-label { font: 500 12px var(--font-mono); fill: currentColor; pointer-events: none; }
+.link-label.small { font-size: 10.5px; fill: var(--muted); }
+.pill rect { rx: 9; }
+.pill text { font: 600 10.5px var(--font-body); letter-spacing: 0.02em; }
+.pill.yes rect { fill: var(--shark); }
+.pill.yes text { fill: #fff; }
+.pill.no rect { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 2; }
+.pill.no text { fill: var(--muted); }
+.note { font: 400 11.5px var(--font-body); fill: var(--muted); }
+
+.pkt circle { stroke: var(--panel); stroke-width: 1.5; }
+.pkt.k-radio circle { fill: var(--radio); }
+.pkt.k-ground circle { fill: var(--ground); }
+.pkt.k-wired circle { fill: var(--wire); }
+.pkt.k-inproc circle { fill: var(--inproc); }
+.pkt text { font: 600 11px var(--font-mono); fill: currentColor; paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }
+.dim .pkt.bg { opacity: 0.18; }
+.hidden { display: none !important; }
+
+/* Panel */
+aside.panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 16px 18px; display: grid; gap: 12px; position: sticky; top: 12px; }
+.eyebrow { font: 600 11.5px var(--font-body); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+.panel .body { display: grid; gap: 10px; font-size: 14.5px; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 13.5px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+.chip { display: inline-block; font: 600 11.5px var(--font-body); padding: 2px 8px; border-radius: 999px; }
+.chip.radio { background: var(--radio); color: #fff; }
+.chip.notradio { border: 1px solid var(--rule); color: var(--muted); }
+.chip.yes { background: var(--shark); color: #fff; }
+.chip.no { border: 1px dashed var(--muted); color: var(--muted); }
+.bytes { font: 500 12.5px/1.55 var(--font-mono); background: color-mix(in srgb, var(--rule) 35%, transparent); border-radius: 8px; padding: 8px 10px; overflow-x: auto; white-space: pre; }
+.steps-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.progress { font: 500 13px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.copy-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.copied { font-size: 12.5px; color: var(--shark); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 2px 0; font-size: 13.5px; color: var(--muted); }
+.legend span { display: inline-flex; gap: 8px; align-items: center; }
+.swatch { width: 30px; height: 0; border-top-width: 4px; border-top-style: solid; display: inline-block; }
+.sw-radio { border-top: 4px dashed var(--radio); }
+.sw-ground { border-color: var(--ground); }
+.sw-wired { border-color: var(--wire); }
+.sw-inproc { border-top: 2px dotted var(--inproc); }
+
+section.summary { margin-top: 28px; max-width: 1240px; }
+section.summary > p { color: var(--muted); max-width: 80ch; margin-bottom: 12px; }
+.table-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; }
+table { border-collapse: collapse; width: 100%; min-width: 900px; font-size: 13.5px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--rule); }
+th { font: 600 12px var(--font-body); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); background: color-mix(in srgb, var(--rule) 25%, transparent); }
+tr:last-child td { border-bottom: none; }
+td .k { display: inline-block; width: 22px; vertical-align: middle; margin-right: 6px; }
+.footnote { margin-top: 12px; color: var(--muted); font-size: 13px; max-width: 90ch; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Who talks to whom in my-flight-sim</h1>
+  <p>Every process and link in the project, with packets moving between them (slowed down about 10×; the 200-per-second streams are thinned so you can follow them). Switch to <b>Real vehicle</b> to see which links would be a radio, which would be wires, and which would disappear.</p>
+</header>
+
+<div class="toolbar" role="toolbar" aria-label="Diagram controls">
+  <div class="group" role="group" aria-label="Mode">
+    <span class="group-label">Show</span>
+    <button id="mode-sim" aria-pressed="true">This simulation</button>
+    <button id="mode-real" aria-pressed="false">Real vehicle</button>
+  </div>
+  <div class="group" role="group" aria-label="Background traffic">
+    <span class="group-label">Traffic</span>
+    <button id="traffic" aria-pressed="true">Pause traffic</button>
+    <button id="speed-05" aria-pressed="false">0.5×</button>
+    <button id="speed-1" aria-pressed="true">1×</button>
+    <button id="speed-2" aria-pressed="false">2×</button>
+  </div>
+  <div class="group">
+    <button id="send" class="primary">Follow one command: TAKEOFF 5</button>
+  </div>
+</div>
+
+<div class="stage">
+  <figure>
+    <div class="svg-wrap">
+      <svg class="diagram" id="svg" viewBox="0 0 1200 664" role="img"
+           aria-label="Ground station on the left, vehicle on the right, joined by a single radio link; the simulator or real world sits below the vehicle. Only the link between the GDS comm adapter and comDriver is radio.">
+        <defs>
+          <pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="10" height="10" fill="var(--zone-radio)"></rect>
+            <line x1="0" y1="0" x2="0" y2="10" stroke="var(--radio)" stroke-opacity="0.18" stroke-width="3"></line>
+          </pattern>
+        </defs>
+        <g id="zones"></g>
+        <g id="links"></g>
+        <g id="nodes"></g>
+        <g id="labels"></g>
+        <g id="packets"></g>
+      </svg>
+    </div>
+    <figcaption id="caption">Only the orange link crosses between ground and vehicle. In this simulation it is TCP port 50000 on your own computer, standing in for the radio.</figcaption>
+    <div class="legend" aria-label="Legend">
+      <span><i class="swatch sw-radio"></i>Radio link (ground ⇄ vehicle)</span>
+      <span><i class="swatch sw-wired"></i>On-board hardware link</span>
+      <span><i class="swatch sw-ground"></i>Network on the ground computer</span>
+      <span><i class="swatch sw-inproc"></i>Port call inside the F′ program</span>
+      <span><svg width="86" height="18" aria-hidden="true"><rect x="1" y="1" width="84" height="16" rx="8" fill="var(--shark)"></rect><text x="43" y="13" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fff" font-family="IBM Plex Sans, sans-serif">Wireshark: yes</text></svg>can be captured</span>
+    </div>
+  </figure>
+
+  <aside class="panel" aria-live="polite">
+    <div class="eyebrow" id="panel-eyebrow">At a glance</div>
+    <h3 id="panel-title">One radio link. Four links you can capture.</h3>
+    <div class="body" id="panel-body"></div>
+    <div class="steps-nav hidden" id="steps-nav">
+      <button id="prev">◀ Back</button>
+      <button id="next">Next ▶</button>
+      <button id="auto" aria-pressed="true">Auto-play</button>
+      <span class="progress" id="progress"></span>
+      <button id="exit">Done</button>
+    </div>
+  </aside>
+</div>
+
+<section class="summary">
+  <h2>Every link: radio? capturable?</h2>
+  <p id="summary-intro">Wireshark only sees IP traffic on a network interface. On your computer everything runs on the loopback interface (<code>lo</code>), so four of the six links show up; the other two never leave the computer's memory.</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Link</th><th>Between</th><th>Carries</th><th>Radio?</th><th>Wireshark in this simulation</th><th>On a real vehicle</th></tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+    </table>
+  </div>
+  <p class="footnote">Capture everything that's capturable here at once (inside Linux/WSL, not from Windows): <code>sudo tcpdump -i lo -w link.pcap 'tcp port 5000 or tcp port 50000 or udp port 50100 or udp port 50101 or tcp port 8080'</code>, then open <code>link.pcap</code> in Wireshark.</p>
+</section>
+
+<script>
+(() => {
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let mode = 'sim';           // 'sim' | 'real'
+  let speed = 1;
+  let trafficOn = !reduceMotion;
+  const pick = (v) => (v && typeof v === 'object' && ('sim' in v || 'real' in v)) ? v[mode] : v;
+
+  // ------------------------------------------------------------------ data
+  const ZONES = [
+    { id: 'ground', cls: 'ground', x: 16, y: 56, w: 360, h: 592,
+      title: 'GROUND STATION', sub: { sim: 'your computer', real: 'ground station computer' } },
+    { id: 'vehicle', cls: 'vehicle', x: 560, y: 56, w: 624, h: 430,
+      title: 'VEHICLE', sub: { sim: 'runs the QuadFsw F′ program', real: 'the same QuadFsw F′ program' } },
+    { id: 'world', cls: 'world', x: 560, y: 502, w: 624, h: 146,
+      title: { sim: 'STAND-IN FOR HARDWARE + WORLD', real: 'ON-BOARD HARDWARE + THE REAL WORLD' },
+      sub: { sim: 'runs on your computer too', real: 'sensors, motors, air and gravity' } },
+  ];
+
+  const NODES = {
+    gdsBrowser: { x: 56, y: 108, w: 170, title: 'Browser: GDS', sub: 'localhost:5000',
+      info: { what: 'The F′ ground system web page, where you send commands and read events and telemetry.',
+              facts: { Software: 'fprime-gds web UI (JavaScript)', Talks_to: 'GDS web server over HTTP' } } },
+    flask: { x: 56, y: 232, w: 170, title: 'GDS web server', sub: 'Flask (fprime-gds)',
+      info: { what: 'Serves the GDS page. Turns a clicked command into a request for the comm adapter, and hands decoded events and channels back to the page.',
+              facts: { Software: 'fprime-gds (Python, Flask)', Uses: 'the dictionary: QuadFswTopologyDictionary.json' } } },
+    comm: { x: 56, y: 364, w: 170, title: 'GDS comm adapter', sub: { sim: 'TCP server :50000', real: 'serial → ground radio' },
+      info: { what: 'The ground end of the radio link. Encodes commands with the dictionary and wraps them in CCSDS Space Packets and TC frames; unwraps CCSDS TM frames coming down.',
+              facts: { Software: 'fprime_gds comm (Python)', Framing: 'space-packet-space-data-link (CCSDS)' } } },
+    viewer: { x: 56, y: 560, w: 170, title: 'Browser: 3D viewer', sub: 'localhost:8080', simOnly: true,
+      info: { what: 'Draws the quad from the simulator\'s true position and attitude. Its buttons (Reset, Pause, speed) talk only to the simulator and never reach F′.',
+              facts: { Software: 'web/app.js (three.js)', Real_vehicle: 'does not exist: there is no god\'s-eye view' } } },
+    comDriver: { x: 584, y: 364, w: 160, title: 'comDriver', sub: { sim: 'Drv.TcpClient', real: 'UART → radio modem' },
+      info: { what: 'The vehicle end of the radio link: a byte-stream driver. Swapping it is the only change needed to go from TCP to a real radio.',
+              facts: { F_component: { sim: 'Drv.TcpClient (instances.fpp)', real: 'Drv.PosixUartDriver to a radio modem' } } } },
+    comccsds: { x: 584, y: 232, w: 160, title: 'ComCcsds', sub: 'frames ⇄ packets',
+      info: { what: 'The F′ communications subtopology. Up: frameAccumulator → tcDeframer (CRC check) → spacePacketDeframer → fprimeRouter. Down: comQueue → spacePacketFramer → aggregator → TmFramer.',
+              facts: { F_component: 'Svc.Subtopologies.ComCcsds (12 components)', Frame_size: '1024-byte TM frames, flushed at 10 Hz' } } },
+    cdh: { x: 788, y: 232, w: 160, title: 'CdhCore', sub: 'cmdDisp · events · tlm',
+      info: { what: 'Command dispatcher (opcode → component), event manager, and telemetry database (tlmSend) that bundles changed channels every 10 Hz cycle.',
+              facts: { F_component: 'Svc.Subtopologies.CdhCore' } } },
+    fc: { x: 992, y: 232, w: 160, title: 'flightController', sub: 'queued · 200 Hz loop',
+      info: { what: 'Your component. Commands wait on its queue until the 200 Hz rate group calls run(), which reads the sensors, runs the queued commands, and commands the motors.',
+              facts: { F_component: 'MyFlightSim.FlightController (queued)' } } },
+    rg: { x: 788, y: 108, w: 160, title: 'Rate groups', sub: { sim: 'tick from simLink', real: 'tick from HW timer' },
+      info: { what: 'rateGroupDriver splits each clock tick into 200 Hz, 10 Hz and 1 Hz groups that call each member in order.',
+              facts: { Clock: { sim: 'each simulator datagram (simLink.cycleOut)', real: 'a hardware timer interrupt' } } } },
+    simLink: { x: 992, y: 364, w: 160, title: { sim: 'simLink', real: 'Device drivers' }, sub: { sim: 'simLink + simUdp', real: 'IMU · GPS · ESC' },
+      info: { what: { sim: 'The boundary to the simulator: turns each 88-byte SensorFrame into sensor data plus one clock tick, and sends motor throttles back as a 32-byte ActuatorFrame.',
+                      real: 'Real drivers implementing the same SensorsGet and MotorsSet ports: IMU over SPI, GPS over UART, motor speed controllers over PWM.' },
+              facts: { F_component: { sim: 'MyFlightSim.SimLink + Drv.Udp', real: 'e.g. Drv.LinuxSpiDriver-based IMU driver, PWM driver' } } } },
+    physics: { x: 992, y: 560, w: 160, title: { sim: 'Physics simulator', real: 'Sensors + motors' }, sub: { sim: 'sim/server.py', real: 'IMU · GPS · ESCs' },
+      info: { what: { sim: 'Pretends to be the vehicle\'s hardware and the world: integrates the physics, produces sensor readings, applies motor throttles.',
+                      real: 'Physical sensors and motors on the airframe, and the real air and gravity they act in.' },
+              facts: { Software: { sim: 'sim/server.py (Python, aiohttp)', real: 'none: this is hardware' } } } },
+  };
+  for (const n of Object.values(NODES)) n.h = 56;
+
+  const LINKS = {
+    L1: { d: 'M141,164 L141,232', kind: 'ground', dur: 650, label: { x: 150, y: 194, t: 'HTTP :5000' }, pill: { x: 150, y: 202 },
+      ws: { sim: true, real: true }, radio: false, filter: 'tcp port 5000',
+      name: 'HTTP :5000', between: 'GDS page ⇄ GDS web server',
+      carries: 'Commands you send (PUT /commands/…); the page polls for events and channels every 0.5–1 s',
+      wsText: 'Yes. Filter tcp port 5000; Wireshark decodes the HTTP and JSON.',
+      real: 'Same, on the ground station.' },
+    L2: { d: 'M141,288 L141,364', kind: 'ground', dur: 650, label: { x: 150, y: 322, t: 'ZeroMQ' }, pill: { x: 150, y: 330 },
+      ws: { sim: false, real: false }, radio: false, filter: null,
+      name: 'ZeroMQ', between: 'GDS web server ⇄ comm adapter',
+      carries: 'Commands going out and decoded packets coming in, between the GDS processes',
+      wsText: 'No. It uses Unix-domain sockets (ipc:///tmp/fprime-server-…), which are not a network interface.',
+      real: 'Same, on the ground station.' },
+    L3: { d: 'M226,392 L584,392', kind: 'radio', dur: 1500, label: { x: 468, y: 374, t: { sim: 'TCP :50000', real: 'RF (not IP)' }, anchor: 'middle' },
+      pill: { x: 468, y: 404, anchor: 'middle' },
+      ws: { sim: true, real: false }, radio: true, filter: 'tcp port 50000',
+      name: 'Radio link', between: 'GDS comm adapter ⇄ comDriver',
+      carries: 'Up: CCSDS TC frames, 19–23 bytes per command. Down: CCSDS TM frames, 1024 bytes, 10 per second. Plus a 12-byte "sitting well" TCP keepalive every 0.5 s.',
+      wsText: 'Yes. Filter tcp port 50000. Shows as raw "data": Wireshark has no built-in decoder for these frames.',
+      real: 'An RF radio: not IP, so Wireshark cannot see it. Tap the radio modem\'s serial port or use a software-defined radio. The same CCSDS frames are inside, possibly encrypted (SDLS).' },
+    I1: { d: 'M664,364 L664,288', kind: 'inproc', dur: 380 },
+    I2: { d: 'M744,260 L788,260', kind: 'inproc', dur: 320 },
+    I3: { d: 'M948,260 L992,260', kind: 'inproc', dur: 320 },
+    I4: { d: 'M1072,364 L1072,288', kind: 'inproc', dur: 380, label: { x: 1080, y: 330, t: 'sensors ⇅ motors', small: true } },
+    I5: { d: 'M992,380 L968,380 L968,190 L920,190 L920,164', kind: 'inproc', dur: 600, simOnly: true, label: { x: 958, y: 214, t: 'clock tick', small: true, anchor: 'end' } },
+    I6: { d: 'M948,136 L1072,136 L1072,232', kind: 'inproc', dur: 520, label: { x: 1080, y: 184, t: 'run() 200 Hz', small: true } },
+    I7: { d: 'M868,164 L868,232', kind: 'inproc', dur: 360, label: { x: 860, y: 204, t: '10 Hz', small: true, anchor: 'end' } },
+    L5: { d: 'M1072,420 L1072,560', kind: 'wired', dur: 520, label: { x: 1062, y: 458, t: { sim: 'UDP :50100 ↑  :50101 ↓', real: 'SPI · UART · PWM wires' }, anchor: 'end' },
+      pill: { x: 1062, y: 466, anchor: 'end' },
+      ws: { sim: true, real: false }, radio: false, filter: 'udp port 50100 or udp port 50101',
+      name: { sim: 'UDP :50100 / :50101', real: 'On-board wires' }, between: 'simulator ⇄ simLink',
+      carries: '88-byte SensorFrames up and 32-byte ActuatorFrames down, 200 per second each way. Each SensorFrame is also the flight software\'s clock tick.',
+      wsText: 'Yes. Filter udp port 50100 or udp port 50101.',
+      real: 'SPI, I²C, UART and PWM signals on the circuit board. Use a logic analyzer, not Wireshark.' },
+    L6: { d: 'M992,588 L226,588', kind: 'ground', dur: 1700, simOnly: true, label: { x: 610, y: 578, t: 'WebSocket :8080 · true state, 30/s', anchor: 'middle' },
+      pill: { x: 610, y: 596, anchor: 'middle' },
+      ws: { sim: true, real: false }, radio: false, filter: 'tcp port 8080',
+      name: 'WebSocket :8080', between: 'simulator ⇄ 3D viewer',
+      carries: 'The true position and attitude as JSON, 30 per second; the viewer\'s Reset, Pause and speed buttons',
+      wsText: 'Yes. Filter tcp port 8080; Wireshark decodes the WebSocket messages.',
+      real: 'Does not exist. On a real vehicle you only see what it sends as telemetry.' },
+  };
+  const INPROC_INFO = {
+    name: 'Port calls inside F′', between: 'comDriver ⇄ ComCcsds ⇄ CdhCore ⇄ flightController ⇄ simLink; rate groups',
+    carries: 'C++ function calls and message queues inside one program',
+    wsText: 'No. Nothing leaves the program\'s memory.', real: 'Same.' };
+
+  // ------------------------------------------------------------------ build
+  const el = (tag, attrs = {}, parent) => {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const $ = (id) => document.getElementById(id);
+  const svg = $('svg');
+  const gZones = $('zones'), gLinks = $('links'), gNodes = $('nodes'), gLabels = $('labels'), gPk = $('packets');
+  const refs = { zones: {}, nodes: {}, links: {}, labels: [] };
+
+  for (const z of ZONES) {
+    const g = el('g', { class: `zone ${z.cls}` }, gZones);
+    el('rect', { x: z.x, y: z.y, width: z.w, height: z.h, rx: 14 }, g);
+    const t = el('text', { x: z.x + 16, y: z.y + 24, class: 'zone-title' }, g);
+    const s = el('text', { x: z.x + 16, y: z.y + 41, class: 'zone-sub' }, g);
+    refs.zones[z.id] = { z, t, s };
+  }
+  {
+    const g = el('g', { class: 'zone radio' }, gZones);
+    el('rect', { class: 'band', x: 392, y: 56, width: 152, height: 430, rx: 10 }, g);
+    const t = el('text', { x: 468, y: 82, class: 'radio-title', 'text-anchor': 'middle' }, g);
+    t.textContent = 'RADIO LINK';
+    const s1 = el('text', { x: 468, y: 100, class: 'radio-sub', 'text-anchor': 'middle' }, g);
+    const s2 = el('text', { x: 468, y: 116, class: 'radio-sub', 'text-anchor': 'middle' }, g);
+    refs.radio = { s1, s2 };
+    const n1 = el('text', { x: 468, y: 452, class: 'note', 'text-anchor': 'middle' }, g);
+    const n2 = el('text', { x: 468, y: 467, class: 'note', 'text-anchor': 'middle' }, g);
+    n1.textContent = 'the only link between';
+    n2.textContent = 'ground and vehicle';
+  }
+  const inprocNote = el('text', { x: 576, y: 456, class: 'note' }, gZones);
+  inprocNote.textContent = 'Dotted grey links: port calls inside';
+  const inprocNote2 = el('text', { x: 576, y: 471, class: 'note' }, gZones);
+  inprocNote2.textContent = 'one program. Nothing to capture.';
+  const noViewNote1 = el('text', { x: 141, y: 582, class: 'note', 'text-anchor': 'middle' }, gZones);
+  const noViewNote2 = el('text', { x: 141, y: 598, class: 'note', 'text-anchor': 'middle' }, gZones);
+  noViewNote1.textContent = 'No 3D viewer: a real quad has';
+  noViewNote2.textContent = 'no god\'s-eye view, only telemetry';
+
+  for (const [id, L] of Object.entries(LINKS)) {
+    const g = el('g', { class: `link ${L.kind}`, 'data-id': id, tabindex: L.kind === 'inproc' ? -1 : 0, role: 'button' }, gLinks);
+    const wire = el('path', { d: L.d, class: 'wire', id: `p-${id}` }, g);
+    el('path', { d: L.d, class: 'hit' }, g);
+    refs.links[id] = { L, g, wire, len: wire.getTotalLength() };
+    if (L.label) {
+      const t = el('text', { x: L.label.x, y: L.label.y, class: `link-label${L.label.small ? ' small' : ''}`, 'text-anchor': L.label.anchor || 'start' }, gLabels);
+      refs.labels.push({ id, t, src: L.label.t });
+    }
+    if (L.pill) {
+      const pg = el('g', { class: 'pill' }, gLabels);
+      const r = el('rect', { y: L.pill.y, height: 18, width: 96 }, pg);
+      const pt = el('text', { y: L.pill.y + 13, 'text-anchor': 'middle' }, pg);
+      refs.links[id].pill = { pg, r, pt };
+    }
+  }
+
+  for (const [id, n] of Object.entries(NODES)) {
+    const g = el('g', { class: 'node', 'data-id': id, tabindex: 0, role: 'button' }, gNodes);
+    el('rect', { x: n.x, y: n.y, width: n.w, height: n.h, rx: 8 }, g);
+    const t = el('text', { x: n.x + 12, y: n.y + 23, class: 'n-title' }, g);
+    const s = el('text', { x: n.x + 12, y: n.y + 42, class: 'n-sub' }, g);
+    refs.nodes[id] = { n, g, t, s };
+  }
+
+  // ------------------------------------------------------------------ mode
+  function applyMode() {
+    for (const { z, t, s } of Object.values(refs.zones)) { t.textContent = pick(z.title); s.textContent = pick(z.sub); }
+    refs.radio.s1.textContent = mode === 'sim' ? 'simulated by' : 'a real radio:';
+    refs.radio.s2.textContent = mode === 'sim' ? 'TCP :50000' : 'RF, e.g. 900 MHz';
+    for (const { n, g, t, s } of Object.values(refs.nodes)) {
+      t.textContent = pick(n.title); s.textContent = pick(n.sub);
+      g.classList.toggle('hidden', !!n.simOnly && mode === 'real');
+    }
+    for (const lbl of refs.labels) lbl.t.textContent = pick(lbl.src);
+    for (const [id, r] of Object.entries(refs.links)) {
+      const hide = !!r.L.simOnly && mode === 'real';
+      r.g.classList.toggle('hidden', hide);
+      if (r.pill) {
+        const yes = pick(r.L.ws);
+        r.pill.pg.classList.toggle('yes', yes); r.pill.pg.classList.toggle('no', !yes);
+        r.pill.pg.classList.toggle('hidden', hide);
+        r.pill.pt.textContent = yes ? 'Wireshark: yes' : 'Wireshark: no';
+        const w = 96, anchor = r.L.pill.anchor || 'start';
+        const x0 = anchor === 'middle' ? r.L.pill.x - w / 2 : (anchor === 'end' ? r.L.pill.x - w : r.L.pill.x);
+        r.pill.r.setAttribute('x', x0); r.pill.r.setAttribute('width', w);
+        r.pill.pt.setAttribute('x', x0 + w / 2);
+      }
+    }
+    for (const lbl of refs.labels) {
+      const hide = !!LINKS[lbl.id].simOnly && mode === 'real';
+      lbl.t.classList.toggle('hidden', hide);
+    }
+    noViewNote1.classList.toggle('hidden', mode === 'sim');
+    noViewNote2.classList.toggle('hidden', mode === 'sim');
+    $('caption').textContent = mode === 'sim'
+      ? 'Only the orange link crosses between ground and vehicle. In this simulation it is TCP port 50000 on your own computer, standing in for the radio.'
+      : 'On a real quad the orange link is a radio, the green link is wires on the circuit board, and the 3D viewer is gone. The F′ program in the middle is unchanged.';
+    $('summary-intro').innerHTML = mode === 'sim'
+      ? 'Wireshark only sees IP traffic on a network interface. On your computer everything runs on the loopback interface (<code>lo</code>), so four of the six links show up; the other two never leave the computer\'s memory.'
+      : 'On a real vehicle only the ground station\'s own HTTP traffic is visible to Wireshark. The radio is RF, the on-board links are electrical signals, and port calls stay in memory.';
+    $('mode-sim').setAttribute('aria-pressed', mode === 'sim');
+    $('mode-real').setAttribute('aria-pressed', mode === 'real');
+    renderTable();
+    if (scenario.active) showStep(scenario.i, false); else if (selected) showDetails(selected); else showOverview();
+  }
+
+  function renderTable() {
+    const rows = [
+      ['ground', LINKS.L1], ['ground', LINKS.L2], ['radio', LINKS.L3], ['inproc', INPROC_INFO], ['wired', LINKS.L5], ['ground', LINKS.L6],
+    ];
+    const sw = (k) => `<i class="swatch sw-${k} k"></i>`;
+    $('table-body').innerHTML = rows.map(([k, L]) => {
+      const radio = L.radio ? '<span class="chip radio">Radio</span>' : '<span class="chip notradio">No</span>';
+      const wsYes = L.ws ? L.ws.sim : false;
+      const ws = `<span class="chip ${wsYes ? 'yes' : 'no'}">${wsYes ? 'Yes' : 'No'}</span> ${L.wsText}`;
+      return `<tr><td>${sw(k)}<b>${pick(L.name)}</b></td><td>${L.between}</td><td>${L.carries}</td><td>${radio}</td><td>${ws}</td><td>${L.real}</td></tr>`;
+    }).join('');
+  }
+
+  // ------------------------------------------------------------------ packets
+  const active = [];
+  function launch(linkId, dir = 1, opts = {}) {
+    const r = refs.links[linkId];
+    if (!r || r.g.classList.contains('hidden')) return Promise.resolve();
+    if (reduceMotion && opts.bg) return Promise.resolve();
+    const g = el('g', { class: `pkt k-${r.L.kind}${opts.bg ? ' bg' : ''}` }, gPk);
+    el('circle', { r: opts.r || (r.L.kind === 'inproc' ? 4.5 : 6.5) }, g);
+    if (opts.label) { const t = el('text', { x: 10, y: -10 }, g); t.textContent = opts.label; }
+    const dur = (opts.dur || r.L.dur) / speed;
+    return new Promise((resolve) => {
+      active.push({ g, r, dir, t0: performance.now(), dur: reduceMotion ? 1 : dur, resolve, hold: reduceMotion ? 700 : (opts.hold || 0) });
+    });
+  }
+  async function chain(steps) {
+    for (const s of steps) await launch(s[0], s[1], s[2] || {});
+  }
+  function frame(now) {
+    for (let i = active.length - 1; i >= 0; i--) {
+      const a = active[i];
+      if (a.r.g.classList.contains('hidden')) { a.g.remove(); active.splice(i, 1); a.resolve(); continue; }
+      const p = Math.min(1, (now - a.t0) / a.dur);
+      const along = a.dir > 0 ? p * a.r.len : (1 - p) * a.r.len;
+      const pt = a.r.wire.getPointAtLength(along);
+      a.g.setAttribute('transform', `translate(${pt.x},${pt.y})`);
+      if (now - a.t0 >= a.dur + a.hold) { a.g.remove(); active.splice(i, 1); a.resolve(); }
+    }
+    tickTraffic(now);
+    requestAnimationFrame(frame);
+  }
+
+  // Background traffic (visual periods in ms at 1×)
+  const timers = [
+    { every: 170, fn: (k) => (k % 2 === 0) ? launch('L5', -1, { bg: true }) : launch('L5', 1, { bg: true }) },
+    { every: 680, fn: () => chain([['I5', 1, { bg: true }], ['I6', 1, { bg: true }]]) },
+    { every: 1700, fn: () => chain([['I3', -1, { bg: true }], ['I2', -1, { bg: true }], ['I1', -1, { bg: true }],
+                                    ['L3', -1, { bg: true, label: mode === 'sim' ? '1024 B' : 'TM frame' }], ['L2', -1, { bg: true }]]) },
+    { every: 2100, fn: () => chain([['L1', 1, { bg: true }], ['L1', -1, { bg: true }]]) },
+    { every: 3200, simOnly: true, fn: () => launch('L3', 1, { bg: true, label: '12 B keepalive', r: 4 }) },
+    { every: 420, simOnly: true, fn: () => launch('L6', 1, { bg: true, r: 4.5 }) },
+  ].map((t) => ({ ...t, last: 0, k: 0 }));
+  function tickTraffic(now) {
+    if (!trafficOn) return;
+    for (const t of timers) {
+      if (t.simOnly && mode === 'real') continue;
+      if (now - t.last >= t.every / speed) { t.last = now; t.fn(t.k++); }
+    }
+  }
+
+  // ------------------------------------------------------------------ panel
+  let selected = null;
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  function setPanel(eyebrow, title, html) {
+    $('panel-eyebrow').textContent = eyebrow;
+    $('panel-title').textContent = title;
+    $('panel-body').innerHTML = html;
+  }
+  function showOverview() {
+    const sim = mode === 'sim';
+    setPanel('At a glance', sim ? 'One radio link. Four links you can capture.' : 'One radio link. Almost nothing to capture.',
+      sim
+        ? `<p><span class="chip radio">Radio</span> Only the orange link between the <b>GDS comm adapter</b> and <b>comDriver</b>. Here it is TCP port 50000 on your computer.</p>
+           <p><span class="chip yes">Wireshark: yes</span> HTTP :5000, the radio stand-in TCP :50000, the hardware stand-in UDP :50100/:50101, and the viewer's WebSocket :8080.</p>
+           <p><span class="chip no">Wireshark: no</span> ZeroMQ between GDS processes (Unix sockets) and every port call inside the F′ program.</p>
+           <p>Click any box or link for details, or press <b>Follow one command</b>.</p>`
+        : `<p><span class="chip radio">Radio</span> The orange link is now RF. Same CCSDS frames inside, but not IP, so Wireshark can't see it.</p>
+           <p><span class="chip yes">Wireshark: yes</span> Only HTTP :5000 on the ground station.</p>
+           <p>The green link becomes wires on the circuit board, the simulator becomes real sensors and motors, and the 3D viewer is gone. <b>The F′ program does not change</b>, except two driver instances in <code>instances.fpp</code>.</p>`);
+  }
+  function factsHtml(obj) {
+    return '<dl class="facts">' + Object.entries(obj).map(([k, v]) => `<dt>${k.replace(/_/g, ' ').replace('F component', 'F′ component')}</dt><dd>${esc(pick(v))}</dd>`).join('') + '</dl>';
+  }
+  function showDetails(id) {
+    selected = id;
+    document.querySelectorAll('.sel').forEach((e) => e.classList.remove('sel'));
+    if (NODES[id]) {
+      const n = NODES[id];
+      refs.nodes[id].g.classList.add('sel');
+      setPanel('Box', pick(n.title), `<p>${esc(pick(n.info.what))}</p>${factsHtml(n.info.facts)}`);
+      return;
+    }
+    const L = LINKS[id];
+    refs.links[id].g.classList.add('sel');
+    if (L.kind === 'inproc') {
+      setPanel('Link', INPROC_INFO.name, `<p>${INPROC_INFO.carries}.</p>
+        <p><span class="chip notradio">Not radio</span> <span class="chip no">Wireshark: no</span></p>
+        <p>${INPROC_INFO.wsText} These are the port connections in <code>topology.fpp</code>: the F′ autocoder turned each one into a C++ function pointer in <code>connectComponents()</code>.</p>`);
+      return;
+    }
+    const yes = pick(L.ws);
+    const filter = yes && L.filter ? `<div class="copy-row"><code>${L.filter}</code><button id="copy">Copy filter</button><span class="copied" id="copied"></span></div>` : '';
+    setPanel('Link', pick(L.name),
+      `<p><b>${L.between}</b></p>
+       <p>${L.radio ? '<span class="chip radio">Radio</span>' : '<span class="chip notradio">Not radio</span>'}
+          <span class="chip ${yes ? 'yes' : 'no'}">Wireshark: ${yes ? 'yes' : 'no'}</span></p>
+       <p>${L.carries}</p>
+       <p>${mode === 'sim' ? L.wsText : L.real}</p>${filter}`);
+    const btn = $('copy');
+    if (btn) btn.addEventListener('click', () => {
+      navigator.clipboard.writeText(L.filter).then(() => { $('copied').textContent = 'Copied'; },
+        () => { $('copied').textContent = 'Copy blocked: select the filter text instead'; });
+    });
+  }
+
+  // ------------------------------------------------------------------ scenario
+  const HL = (...ids) => ids;
+  const STEPS = [
+    { title: 'You click Send in the GDS', hl: HL('gdsBrowser', 'L1'),
+      text: () => `<p>The GDS page sends <code>PUT /commands/MyFlightSim.flightController.TAKEOFF</code> with the argument <code>5</code> to the GDS web server.</p><p><span class="chip notradio">Not radio</span> <span class="chip yes">Wireshark: yes</span> (tcp port 5000)</p>`,
+      run: () => launch('L1', 1, { label: 'HTTP PUT' }) },
+    { title: 'Handed to the comm adapter', hl: HL('flask', 'L2'),
+      text: () => `<p>The web server passes the command to the comm adapter over ZeroMQ.</p><p><span class="chip no">Wireshark: no</span> Unix-domain socket, not a network interface.</p>`,
+      run: () => launch('L2', 1, { label: 'ZeroMQ' }) },
+    { title: 'Encoded with the dictionary', hl: HL('comm'),
+      text: () => `<p>No names travel. The dictionary says TAKEOFF is opcode <code>0x10018003</code> and its argument is an F32. The adapter serializes it, wraps it in a CCSDS Space Packet (APID 0 = command), then a TC frame with a CRC:</p>
+        <div class="bytes">20 44 04 16 00     TC frame header
+10 00 c0 01 00 09  Space Packet header
+00 00              type: command
+10 01 80 03        opcode: TAKEOFF
+40 a0 00 00        5.0 (big-endian F32)
+e7 8f              CRC-16</div><p>The TC header carries spacecraft ID <code>0x044</code>, virtual channel 1, and the frame length (23 bytes).</p>`,
+      run: () => new Promise((r) => setTimeout(r, 900 / speed)) },
+    { title: 'Uplink over the radio', hl: HL('L3', 'comm', 'comDriver'),
+      text: () => mode === 'sim'
+        ? `<p>The 23 bytes cross the link. Here it is TCP port 50000 on your computer, standing in for the radio.</p><p><span class="chip radio">Radio</span> <span class="chip yes">Wireshark: yes</span> tcp port 50000. You'd see a 23-byte packet amid 12-byte keepalives.</p>`
+        : `<p>The 23 bytes are transmitted by the ground radio and received by the quad's radio modem.</p><p><span class="chip radio">Radio</span> <span class="chip no">Wireshark: no</span> RF is not IP. You'd need a software-defined radio or a tap on the modem's serial port.</p>`,
+      run: () => launch('L3', 1, { label: '23 B TC frame', r: 8 }) },
+    { title: 'Deframed and checked', hl: HL('comDriver', 'I1', 'comccsds'),
+      text: () => `<p><code>comDriver</code> hands the bytes to ComCcsds: <code>frameAccumulator</code> finds the frame, <code>tcDeframer</code> checks the CRC, <code>spacePacketDeframer</code> unwraps the packet, and <code>fprimeRouter</code> sees it's a command.</p><p>From here on everything is port calls inside one program: nothing on any wire.</p>`,
+      run: () => launch('I1', 1, { label: 'bytes' }) },
+    { title: 'Dispatched to flightController', hl: HL('comccsds', 'I2', 'cdh', 'I3', 'fc'),
+      text: () => `<p><code>CdhCore.cmdDisp</code> looks up opcode <code>0x10018003</code> in the table built by <code>regCommands()</code> at startup and calls <code>flightController</code>'s command port.</p><p>TAKEOFF is <code>async</code>, so it only lands on flightController's queue.</p>`,
+      run: () => chain([['I2', 1, { label: 'command' }], ['I3', 1, { label: '0x10018003' }]]) },
+    { title: 'Run on the next 200 Hz tick', hl: HL('L5', 'simLink', 'I5', 'rg', 'I6', 'fc'),
+      text: () => mode === 'sim'
+        ? `<p>The next SensorFrame from the simulator is also the clock tick. simLink drives the rate groups, and <code>rateGroup_200Hz</code> calls <code>flightController.run()</code>, which calls <code>dispatchAvailableMessages()</code>: TAKEOFF's handler runs now, at most 5 ms after arriving. It sets the target to 5 m and emits <code>TakeoffStarted</code>.</p>`
+        : `<p>A hardware timer ticks the rate groups. <code>rateGroup_200Hz</code> calls <code>flightController.run()</code>, which calls <code>dispatchAvailableMessages()</code>: TAKEOFF's handler runs now, at most 5 ms after arriving. It sets the target to 5 m and emits <code>TakeoffStarted</code>.</p>`,
+      run: () => mode === 'sim'
+        ? chain([['L5', -1, { label: '88 B SensorFrame' }], ['I5', 1, { label: 'tick' }], ['I6', 1, { label: 'run()' }]])
+        : chain([['I6', 1, { label: 'run()' }]]) },
+    { title: 'Motors spin up', hl: HL('fc', 'I4', 'simLink', 'L5', 'physics'),
+      text: () => mode === 'sim'
+        ? `<p>The control law asks for more thrust. <code>motorsOut</code> → simLink → a 32-byte ActuatorFrame to the simulator, 200 times a second, each answering the latest tick.</p><p><span class="chip notradio">Not radio</span> <span class="chip yes">Wireshark: yes</span> udp port 50101. This loop never touches the radio.</p>`
+        : `<p>The control law asks for more thrust. <code>motorsOut</code> → the motor driver → PWM signals to the speed controllers, 200 times a second.</p><p><span class="chip notradio">Not radio</span> <span class="chip no">Wireshark: no</span> wires on the circuit board. This loop never touches the radio.</p>`,
+      run: () => chain([['I4', -1, { label: 'motorsOut' }], ['L5', 1, { label: mode === 'sim' ? '32 B ActuatorFrame' : 'PWM' }], ['L5', 1, {}], ['L5', 1, {}]]) },
+    { title: 'Events head for the ground', hl: HL('fc', 'I3', 'cdh', 'I7', 'rg', 'I2', 'comccsds', 'I1'),
+      text: () => `<p><code>TakeoffStarted</code> and cmdDisp's <code>OpCodeCompleted</code> go to <code>comQueue</code>. Each becomes a small Space Packet (17–21 bytes), and the <code>aggregator</code> packs them, with the 10 Hz telemetry bundle, into one 1024-byte TM frame. It's sent on the next 10 Hz flush, at most 100 ms later.</p>`,
+      run: () => chain([['I3', -1, { label: 'events' }], ['I2', -1, {}], ['I7', 1, { label: '10 Hz flush' }], ['I1', -1, { label: 'TM frame' }]]) },
+    { title: 'Downlink over the radio', hl: HL('L3', 'comDriver', 'comm'),
+      text: () => mode === 'sim'
+        ? `<p>The 1024-byte TM frame crosses the link: frame header, telemetry packet, three event packets, idle filler, CRC. One goes down every 100 ms whether or not there is news.</p><p><span class="chip radio">Radio</span> <span class="chip yes">Wireshark: yes</span> tcp port 50000</p>`
+        : `<p>The 1024-byte TM frame is transmitted to the ground. Downlink is continuous: one frame every 100 ms, padded with idle packets.</p><p><span class="chip radio">Radio</span> <span class="chip no">Wireshark: no</span></p>`,
+      run: () => launch('L3', -1, { label: '1024 B TM frame', r: 9 }) },
+    { title: 'Decoded and shown in the GDS', hl: HL('comm', 'L2', 'flask', 'L1', 'gdsBrowser'),
+      text: () => `<p>The comm adapter checks the CRC, unpacks the Space Packets, and uses the dictionary to turn IDs back into names: <code>0x10018009</code> → <code>MyFlightSim.flightController.TakeoffStarted</code>. The page's next poll picks them up, and you see them in the Events tab, typically within a second of clicking Send.</p>`,
+      run: () => chain([['L2', -1, { label: 'decoded events' }], ['L1', 1, { label: 'poll' }], ['L1', -1, { label: 'events JSON' }]]) },
+    { title: () => mode === 'sim' ? 'Meanwhile, the 3D viewer' : 'What you don\'t get on a real vehicle', hl: () => mode === 'sim' ? HL('physics', 'L6', 'viewer') : HL('gdsBrowser'),
+      text: () => mode === 'sim'
+        ? `<p>The viewer never heard about the command. It just draws the simulator's true state 30 times a second, so you see the quad climb. That's a god's-eye view F′ knows nothing about.</p><p><span class="chip notradio">Not radio</span> <span class="chip yes">Wireshark: yes</span> tcp port 8080</p>`
+        : `<p>There is no 3D viewer. Everything you know about the quad comes down the radio as telemetry and events, 10 frames a second. That's why the events and channels you define in FPP matter so much.</p>`,
+      run: () => mode === 'sim' ? chain([['L6', 1, { label: 'true state' }], ['L6', 1, {}], ['L6', 1, {}]]) : new Promise((r) => setTimeout(r, 800 / speed)) },
+  ];
+  const scenario = { active: false, i: 0, auto: true, token: 0 };
+  function clearHighlights() { document.querySelectorAll('.hl').forEach((e) => e.classList.remove('hl')); }
+  function showStep(i, run = true) {
+    scenario.i = i;
+    const s = STEPS[i];
+    clearHighlights();
+    const ids = typeof s.hl === 'function' ? s.hl() : s.hl;
+    for (const id of ids) (refs.nodes[id] || refs.links[id])?.g.classList.add('hl');
+    const title = typeof s.title === 'function' ? s.title() : s.title;
+    setPanel(`Follow one command · step ${i + 1} of ${STEPS.length}`, title, s.text());
+    $('progress').textContent = `${i + 1} / ${STEPS.length}`;
+    $('prev').disabled = i === 0;
+    $('next').disabled = i === STEPS.length - 1;
+    if (!run) return;
+    const token = ++scenario.token;
+    s.run().then(() => {
+      if (!scenario.active || token !== scenario.token || !scenario.auto) return;
+      setTimeout(() => {
+        if (!scenario.active || token !== scenario.token || !scenario.auto) return;
+        if (scenario.i < STEPS.length - 1) showStep(scenario.i + 1); else { scenario.auto = false; syncAuto(); }
+      }, 1700 / speed);
+    });
+  }
+  function syncAuto() { $('auto').setAttribute('aria-pressed', scenario.auto); }
+  function startScenario() {
+    selected = null;
+    document.querySelectorAll('.sel').forEach((e) => e.classList.remove('sel'));
+    scenario.active = true; scenario.auto = !reduceMotion; syncAuto();
+    svg.classList.add('dim');
+    $('steps-nav').classList.remove('hidden');
+    showStep(0);
+  }
+  function endScenario() {
+    scenario.active = false; scenario.token++;
+    svg.classList.remove('dim');
+    clearHighlights();
+    $('steps-nav').classList.add('hidden');
+    showOverview();
+  }
+
+  // ------------------------------------------------------------------ events
+  $('mode-sim').addEventListener('click', () => { mode = 'sim'; applyMode(); });
+  $('mode-real').addEventListener('click', () => { mode = 'real'; applyMode(); });
+  $('traffic').addEventListener('click', () => {
+    trafficOn = !trafficOn;
+    $('traffic').setAttribute('aria-pressed', trafficOn);
+    $('traffic').textContent = trafficOn ? 'Pause traffic' : 'Play traffic';
+  });
+  for (const [id, v] of [['speed-05', 0.5], ['speed-1', 1], ['speed-2', 2]]) {
+    $(id).addEventListener('click', () => {
+      speed = v;
+      for (const b of ['speed-05', 'speed-1', 'speed-2']) $(b).setAttribute('aria-pressed', b === id);
+    });
+  }
+  $('send').addEventListener('click', startScenario);
+  $('prev').addEventListener('click', () => { scenario.auto = false; syncAuto(); showStep(Math.max(0, scenario.i - 1)); });
+  $('next').addEventListener('click', () => { scenario.auto = false; syncAuto(); showStep(Math.min(STEPS.length - 1, scenario.i + 1)); });
+  $('auto').addEventListener('click', () => { scenario.auto = !scenario.auto; syncAuto(); if (scenario.auto) showStep(scenario.i); });
+  $('exit').addEventListener('click', endScenario);
+
+  const activate = (target) => {
+    const g = target.closest('.node, .link');
+    if (!g) return;
+    if (scenario.active) endScenario();
+    showDetails(g.dataset.id);
+  };
+  svg.addEventListener('click', (e) => activate(e.target));
+  svg.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(e.target); } });
+
+  if (reduceMotion) { $('traffic').setAttribute('aria-pressed', 'false'); $('traffic').textContent = 'Play traffic'; }
+  applyMode();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

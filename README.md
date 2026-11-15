@@ -32,6 +32,11 @@ branch adds a guide in [`docs/learning/`](docs/learning/) that explains:
 More branches will be added as the project grows (flight plans with command
 sequences, Mars mode, fault protection, FPP state machines, pilot mode, ...).
 
+To see how all the pieces talk to each other (GDS, flight software, simulator,
+viewer), which link is the radio, and what Wireshark can capture, open
+[`docs/learning/data-links.html`](docs/learning/data-links.html) in a browser.
+It's an animated diagram that walks one command through every hop.
+
 ## One-time setup
 
 Requirements: Linux or macOS, Python 3.9+, git, CMake, a C++ compiler
